@@ -1,114 +1,99 @@
 #!/usr/bin/env python3
 """
 make_v5_pcb.py — Add v5 PCB from v4, swapping display:
-  DS2: ILI9341_3p2  → ILI9488_3p5  (uses ST7796S_4in_SPI_Touch_Module_14P footprint,
-                                      same 14-pin 2.54mm SPI+touch module)
-  DS3: ILI9341_2p8  → removed
-  DS1: ST7796S 4"   → unchanged (unpopulated alternate)
+  DS2: ILI9341_3p2_320x240 → ILI9488_3p5_320x480
+    - Keeps same footprint geometry (86x52mm body, header at local x=2, rot=0, B.Cu)
+    - Replaces 3D model with ILI9488_3p5_Module.step
+  DS3: ILI9341_2p8 → removed
 
-DS1 is already correctly placed and netted at (197.5, 131.94) rot=90.
-DS2 replacement: clone DS1 footprint, place at same position as old DS2 (108.5, 129.0),
-assign ref=DS2, keep identical net assignments.
+Strategy: copy DS2 footprint block from v4, update value + 3D model path.
+This preserves correct footprint geometry instead of cloning wrong DS1 (ST7796S 4in).
 
 Run with KiCad's Python:
   /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/3.9/bin/python3.9 make_v5_pcb.py
 """
 
-import sys, os, shutil
+import sys, os, shutil, re, uuid as uuid_mod
 sys.path.insert(0, "/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/3.9/lib/python3.9/site-packages")
 import pcbnew
 
 PCB_DIR = os.path.dirname(os.path.abspath(__file__))
-SRC_PCB = os.path.join(PCB_DIR, "ESP32-DevKitC3-Simple-Thermostat-PCB_v4.kicad_pcb")
-DST_PCB = os.path.join(PCB_DIR, "ESP32-DevKitC3-Simple-Thermostat-PCB_v5.kicad_pcb")
+SRC_PCB  = os.path.join(PCB_DIR, "ESP32-DevKitC3-Simple-Thermostat-PCB_v4.kicad_pcb")
+DST_PCB  = os.path.join(PCB_DIR, "ESP32-DevKitC3-Simple-Thermostat-PCB_v5.kicad_pcb")
+STEP_MODEL = os.path.join(PCB_DIR, "ILI9488_3p5_Module.step")
 
-FP_LIB = "/Users/redpanda/git_personal/ESP32-DevKitC3-Simple-Thermostat-PCB/pcb"
-
-def mm(v): return pcbnew.FromMM(v)
-
-print("Loading v4 PCB...")
+# ── Work directly on the S-expression text (footprint swap) ──────────────────
+print("Loading v4 PCB text...")
 shutil.copy(SRC_PCB, DST_PCB)
-board = pcbnew.LoadBoard(DST_PCB)
 
-# ── Remove DS2 (ILI9341_3p2) and DS3 (ILI9341_2p8) ──────────────────────────
-to_remove = []
-for fp in board.GetFootprints():
-    if fp.GetReference() in ("DS2", "DS3"):
-        to_remove.append(fp)
-for fp in to_remove:
-    print(f"  Removing {fp.GetReference()} ({fp.GetFPIDAsString()})")
-    board.Remove(fp)
+with open(DST_PCB) as f:
+    content = f.read()
 
-# ── Add DS2 as ILI9488 (clone DS1's footprint) ───────────────────────────────
-ds1 = None
-for fp in board.GetFootprints():
-    if fp.GetReference() == "DS1":
-        ds1 = fp
-        break
+def extract_fp_block(text, ref):
+    """Extract full footprint S-expr block for given reference."""
+    idx = text.find(f'"{ref}"')
+    if idx < 0:
+        return None, -1, -1
+    start = text.rfind('(footprint', 0, idx)
+    depth = 0
+    i = start
+    while i < len(text):
+        if text[i] == '(':  depth += 1
+        elif text[i] == ')':
+            depth -= 1
+            if depth == 0:
+                return text[start:i+1], start, i+1
+        i += 1
+    return None, -1, -1
 
-if ds1 is None:
-    raise ValueError("DS1 not found in board")
+# ── Remove DS3 ────────────────────────────────────────────────────────────────
+ds3_block, s3, e3 = extract_fp_block(content, "DS3")
+if ds3_block:
+    content = content[:s3] + content[e3:]
+    print("  Removed DS3")
+else:
+    print("  DS3 not found (already removed?)")
 
-fid = ds1.GetFPID()
-print(f"  DS1 footprint: {fid.GetUniStringLibNickname()}:{fid.GetUniStringLibItemName()}")
+# ── Replace DS2: copy from v4, update value + uuid + 3D model ─────────────────
+with open(SRC_PCB) as f:
+    v4_content = f.read()
 
-# Duplicate DS1 in-place (footprint is embedded in PCB, no external lib needed)
-ds2_fp = ds1.Duplicate(False)
-ds2_fp = pcbnew.Cast_to_FOOTPRINT(ds2_fp)
+ds2_v4, _, _ = extract_fp_block(v4_content, "DS2")
+if not ds2_v4:
+    raise ValueError("DS2 not found in v4 PCB")
 
-# Configure DS2
-ds2_fp.SetReference("DS2")
-ds2_fp.SetValue("ILI9488_3p5_320x480")
+# Fresh UUID for footprint instance
+ds2_new = re.sub(
+    r'\(uuid "[0-9a-f-]+"\)',
+    f'(uuid "{uuid_mod.uuid4()}")',
+    ds2_v4,
+    count=1
+)
 
-# Place at same position/rotation as original DS2 was (108.5, 129.0, rot=90)
-# DS2 was on B.Cu layer (back), rot=90
-DS2_X, DS2_Y = 108.5, 129.0
-ds2_fp.SetPosition(pcbnew.VECTOR2I(mm(DS2_X), mm(DS2_Y)))
-ds2_fp.SetOrientationDegrees(90.0)
-ds2_fp.SetLayer(pcbnew.B_Cu)
+# Update value to ILI9488
+ds2_new = ds2_new.replace('"ILI9341_3p2_320x240"', '"ILI9488_3p5_320x480"')
 
-# Assign nets — same as DS1 (identical pinout)
-net_info = board.GetNetInfo()
-nets_by_name = net_info.NetsByName()
+# Replace 3D model path (keep same offset/rotate — same physical form factor)
+ds2_new = re.sub(
+    r'"/home/jonnt/[^"]*ILI9341[^"]*\.step"',
+    f'"{STEP_MODEL}"',
+    ds2_new
+)
 
-pad_net_map = {
-    "1":  "+5V",
-    "2":  "GND",
-    "3":  "CS_9",
-    "4":  "TFT_REST",
-    "5":  "DC_11",
-    "6":  "MOSI_12",
-    "7":  "SCK_13",
-    "8":  "TFT_LED",
-    "9":  "MISO_21",
-    "10": "SCK_13",
-    "11": "T_CS_47",
-    "12": "MOSI_12",
-    "13": "MISO_21",
-    "14": "TOUCH_IRQ",
-}
+# Replace DS2 in destination PCB
+ds2_old, s2, e2 = extract_fp_block(content, "DS2")
+if not ds2_old:
+    raise ValueError("DS2 not found in destination PCB")
 
-assigned = 0
-for pad in ds2_fp.Pads():
-    num = pad.GetNumber()
-    if num in pad_net_map:
-        net_name = pad_net_map[num]
-        if net_name in nets_by_name:
-            pad.SetNet(nets_by_name[net_name])
-            assigned += 1
-        else:
-            print(f"  WARNING: net {net_name} not found for pad {num}")
+content = content[:s2] + ds2_new + content[e2:]
+print(f"  Replaced DS2: ILI9341_3p2 → ILI9488_3p5")
 
-print(f"  DS2 (ILI9488_3p5): placed at ({DS2_X}, {DS2_Y}) rot=90, {assigned} pads netted")
-board.Add(ds2_fp)
-
-# ── Save ─────────────────────────────────────────────────────────────────────
-board.SetFileName(DST_PCB)
-pcbnew.SaveBoard(DST_PCB, board)
+# ── Save ──────────────────────────────────────────────────────────────────────
+with open(DST_PCB, 'w') as f:
+    f.write(content)
 print(f"\nSaved: {DST_PCB}")
-print("Footprints on board:")
-for fp in sorted(board.GetFootprints(), key=lambda f: f.GetReference()):
-    ref = fp.GetReference()
-    if ref.startswith('DS'):
-        pos = fp.GetPosition()
-        print(f"  {ref}: {fp.GetValue()} at ({pcbnew.ToMM(pos.x):.1f},{pcbnew.ToMM(pos.y):.1f}) layer={fp.GetLayerName()}")
+print("Verify DS references:")
+for ref in ["DS1", "DS2", "DS3"]:
+    present = f'"{ref}"' in content
+    print(f"  {ref}: {'present' if present else 'absent'}")
+print(f"ILI9488 model attached: {STEP_MODEL in content}")

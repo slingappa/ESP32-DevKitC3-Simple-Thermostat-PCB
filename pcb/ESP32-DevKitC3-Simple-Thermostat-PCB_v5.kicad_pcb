@@ -12646,6 +12646,39 @@
 				(xyz 0 0 0)
 			)
 		)
+		(fp_text user "DATA"
+			(at -2.0 0 90)
+			(layer "F.SilkS")
+			(uuid "85cf4ed4-e6cf-4372-9c48-7a39b5cbbcdd")
+			(effects
+				(font
+					(size 0.8 0.8)
+					(thickness 0.12)
+				)
+			)
+		)
+		(fp_text user "3V3"
+			(at -2.0 2.54 90)
+			(layer "F.SilkS")
+			(uuid "78110d8c-15f1-4dea-9dfa-06bd04f17127")
+			(effects
+				(font
+					(size 0.8 0.8)
+					(thickness 0.12)
+				)
+			)
+		)
+		(fp_text user "GND"
+			(at -2.0 5.08 90)
+			(layer "F.SilkS")
+			(uuid "26d0c604-125f-4834-80dc-d3c0d2b718b9")
+			(effects
+				(font
+					(size 0.8 0.8)
+					(thickness 0.12)
+				)
+			)
+		)
 	)
 	(footprint "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal"
 		(layer "F.Cu")
@@ -14576,6 +14609,39 @@
 			)
 			(rotate
 				(xyz 0 0 0)
+			)
+		)
+		(fp_text user "+5V"
+			(at -2.0 0 90)
+			(layer "F.SilkS")
+			(uuid "7db625f0-011d-4991-9aa4-c01d65dfd3c9")
+			(effects
+				(font
+					(size 0.8 0.8)
+					(thickness 0.12)
+				)
+			)
+		)
+		(fp_text user "VCC"
+			(at -2.0 2.54 90)
+			(layer "F.SilkS")
+			(uuid "7aa622c7-0ee9-4f57-8438-1f13080538db")
+			(effects
+				(font
+					(size 0.8 0.8)
+					(thickness 0.12)
+				)
+			)
+		)
+		(fp_text user "3V3"
+			(at -2.0 5.08 90)
+			(layer "F.SilkS")
+			(uuid "39311b13-80b0-4a37-9f06-f7fcb8ea1723")
+			(effects
+				(font
+					(size 0.8 0.8)
+					(thickness 0.12)
+				)
 			)
 		)
 	)
@@ -19593,7 +19659,7 @@
 		(tags "Through hole socket strip THT 1x04 2.54mm single row")
 		(property "Reference" "J5"
 			(at 0 2.77 0)
-			(layer "F.SilkS")
+			(layer "B.SilkS")
 			(uuid "f7c3a0d8-4c3c-42a4-97f9-a843a2270786")
 			(effects
 				(font
@@ -19604,7 +19670,7 @@
 		)
 		(property "Value" "I2C Sensor"
 			(at 0 -10.39 0)
-			(layer "F.SilkS")
+			(layer "B.SilkS")
 			(uuid "892b8981-4019-402f-9562-6b50c3b4590c")
 			(effects
 				(font
@@ -19844,6 +19910,55 @@
 			(net "SDA")
 			(pintype "passive")
 			(uuid "d383bf1d-6661-499a-835a-2d0d6dcda667")
+		)
+		(embedded_fonts no)
+		(fp_text user "VCC"
+			(at -2.2 0 180)
+			(layer "B.SilkS")
+			(uuid "b38a3386-93d5-4769-a93a-ad84b56ccb09")
+			(effects
+				(font
+					(size 0.8 0.8)
+					(thickness 0.12)
+				)
+				(justify mirror)
+			)
+		)
+		(fp_text user "GND"
+			(at -2.2 -2.54 180)
+			(layer "B.SilkS")
+			(uuid "d142617d-a66c-4483-abb3-8c73cdf1f851")
+			(effects
+				(font
+					(size 0.8 0.8)
+					(thickness 0.12)
+				)
+				(justify mirror)
+			)
+		)
+		(fp_text user "SCL"
+			(at -2.2 -5.08 180)
+			(layer "B.SilkS")
+			(uuid "cac5f07c-39ba-41ec-8407-b6106b3c2d84")
+			(effects
+				(font
+					(size 0.8 0.8)
+					(thickness 0.12)
+				)
+				(justify mirror)
+			)
+		)
+		(fp_text user "SDA"
+			(at -2.2 -7.62 180)
+			(layer "B.SilkS")
+			(uuid "e8ddd3ad-cd13-458f-9092-b2826633d268")
+			(effects
+				(font
+					(size 0.8 0.8)
+					(thickness 0.12)
+				)
+				(justify mirror)
+			)
 		)
 		(embedded_fonts no)
 		(model "${KICAD9_3DMODEL_DIR}/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x04_P2.54mm_Vertical.step"

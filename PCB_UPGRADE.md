@@ -60,6 +60,37 @@ For DS2 footprint (B.Cu, rot=0, at (108.5, 129.03)):
 
 **Lesson:** For B.Cu footprints, the 3D offset is in **mirrored** local space. Empirically: ox=45 aligns model x-center at footprint body center. Do NOT use rot_z=90 (makes display portrait instead of landscape).
 
+### Connector Silkscreen Labels (post-v5 session)
+
+Pin labels added to all connectors for assembly/debug clarity:
+
+| Connector | Pins | Layer |
+|---|---|---|
+| J3 (DS18B20) | DATA / 3V3 / GND | F.SilkS |
+| J5 (I2C) | VCC / GND / SCL / SDA | B.SilkS (back-side component) |
+| J7 (Power tap) | +5V / VCC / 3V3 | F.SilkS |
+
+**Note:** J7 has no GND pin — useless as standalone power header. Fix pending (expand to 1x04 + add GND in schematic).
+
+### Connector Reference
+
+| Ref | Footprint | Purpose | Nets |
+|---|---|---|---|
+| J2 | Phoenix PT-1,5-9-3.5-H 9-pin | AC-in + relay outputs | VAC-R, VAC-C, HEAT, COOL, FAN, HEAT/REV, COOL-STAGE2, PUMP |
+| J3 | PinHeader 1x03 | DS18B20 temp sensor | DATA, 3.3V, GND |
+| J5 | PinSocket 1x04 (B.Cu) | I2C expansion | VCC, GND, SCL, SDA |
+| J7 | PinHeader 1x03 | Power tap | +5V, VCC(raw), 3.3V |
+| J1 | PinHeader 1x18 | Relay expansion header | 6× relay + 5V + GND per channel |
+
+### 3D Models — Coverage
+
+| Ref | Model | Status |
+|---|---|---|
+| DS2 | ILI9488_3p5_Module.step (CadQuery) | ✓ |
+| DS1 | ST7796S 4in — no stock model | bare pads |
+| U1 | ESP32-S3-DevKitC — no stock model | bare pads |
+| D7 | KBP bridge — no matching stock model | bare pads |
+
 ### v5 Files
 
 | File | Purpose |
@@ -68,7 +99,7 @@ For DS2 footprint (B.Cu, rot=0, at (108.5, 129.03)):
 | `pcb/make_v5_pcb.py` | PCB generator — copies v4, replaces DS2 with correct footprint + ILI9488 model |
 | `pcb/ILI9488_3p5_Module.step` | CadQuery-generated STEP model for 3.5" display module |
 | `pcb/ESP32-DevKitC3-Simple-Thermostat-PCB_v5.kicad_sch` | v5 schematic |
-| `pcb/ESP32-DevKitC3-Simple-Thermostat-PCB_v5.kicad_pcb` | v5 PCB layout |
+| `pcb/ESP32-DevKitC3-Simple-Thermostat-PCB_v5.kicad_pcb` | v5 PCB layout with connector pin labels |
 | `renders/render_v5_*.png` | 8 renders: flat+iso × top/bottom × with/without display |
 
 ---

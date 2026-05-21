@@ -38,19 +38,42 @@ python3 make_v4.py
 # ERC report: erc_v4.txt
 ```
 
+## How to Reproduce v4 PCB Layout
+
+```bash
+# Requires KiCad 10's own Python (pcbnew module not in system Python)
+/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/3.9/bin/python3.9 \
+  pcb/make_v4_pcb.py
+# Output: ESP32-DevKitC3-Simple-Thermostat-PCB_v4.kicad_pcb
+```
+
+**pcbnew notes:**
+- Import: `sys.path.insert(0, "/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/3.9/lib/python3.9/site-packages")`
+- `assert "traits" failed` warning on stdout is harmless — pcbnew works fine headless
+- `pcbnew.FootprintLoad(lib_path, fp_name)` — lib_path must be absolute `.pretty` dir
+- Varistor disc footprints are **non-symmetric** (pad1 at origin, pad2 offset). Use axial R footprint as placeholder for MOV in vertical orientation.
+- Footprint rotation 90°: pad1 moves to `(x, y - half_pitch)`, pad2 to `(x, y + half_pitch)`
+- Net assignment: `pad.SetNet(net)` where net = `board.GetNetInfo().NetsByName()["NET_NAME"]`
+
 ## How to Reproduce 3D Renders
 
 ```bash
 KICAD=/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli
-PCB=pcb/ESP32-DevKitC3-Simple-Thermostat-PCB_v3.kicad_pcb
 
+# v3 renders (no new components)
+PCB=pcb/ESP32-DevKitC3-Simple-Thermostat-PCB_v3.kicad_pcb
 $KICAD pcb render --output pcb/render_top_iso.png   --width 1920 --height 1080 --quality high --rotate -30,0,30 --perspective --floor --background opaque $PCB
 $KICAD pcb render --output pcb/render_top.png        --width 1920 --height 1080 --quality high --side top --background opaque $PCB
 $KICAD pcb render --output pcb/render_front_iso.png  --width 1920 --height 1080 --quality high --rotate 30,0,-20 --perspective --floor --background opaque $PCB
 $KICAD pcb render --output pcb/render_bottom.png     --width 1920 --height 1080 --quality high --side bottom --background opaque $PCB
-```
 
-Note: renders use v3 PCB (no v4 PCB layout exists yet — only v4 schematic).
+# v4 renders (shows MOV + snubbers)
+PCB=pcb/ESP32-DevKitC3-Simple-Thermostat-PCB_v4.kicad_pcb
+$KICAD pcb render --output pcb/render_v4_top_iso.png   --width 1920 --height 1080 --quality high --rotate -30,0,30 --perspective --floor --background opaque $PCB
+$KICAD pcb render --output pcb/render_v4_top.png        --width 1920 --height 1080 --quality high --side top --background opaque $PCB
+$KICAD pcb render --output pcb/render_v4_front_iso.png  --width 1920 --height 1080 --quality high --rotate 30,0,-20 --perspective --floor --background opaque $PCB
+$KICAD pcb render --output pcb/render_v4_bottom.png     --width 1920 --height 1080 --quality high --side bottom --background opaque $PCB
+```
 
 ---
 
@@ -153,13 +176,19 @@ New warnings are cosmetic/expected — no new connectivity errors. All 13 new co
 
 | File | Purpose |
 |---|---|
-| `pcb/make_v4.py` | Generator script — run to produce v4 schematic from v3 |
+| `pcb/make_v4.py` | Schematic generator — produces v4 `.kicad_sch` from v3 |
+| `pcb/make_v4_pcb.py` | PCB layout generator — places + routes 13 new footprints via pcbnew API |
 | `pcb/ESP32-DevKitC3-Simple-Thermostat-PCB_v4.kicad_sch` | Generated v4 schematic |
 | `pcb/ESP32-DevKitC3-Simple-Thermostat-PCB_v4.kicad_pro` | KiCad project file for v4 |
 | `pcb/erc_v4.txt` | ERC report (213 violations: 81 errors all pre-existing, 132 warnings) |
-| `pcb/render_top_iso.png` | 3D render — isometric top-left |
-| `pcb/render_top.png` | 3D render — straight down top |
-| `pcb/render_front_iso.png` | 3D render — isometric front |
-| `pcb/render_bottom.png` | 3D render — bottom copper |
+| `pcb/render_top_iso.png` | v3 3D render — isometric top-left (no snubbers) |
+| `pcb/render_top.png` | v3 3D render — straight down top |
+| `pcb/render_front_iso.png` | v3 3D render — isometric front |
+| `pcb/render_bottom.png` | v3 3D render — bottom copper |
+| `pcb/render_v4_top_iso.png` | v4 3D render — isometric top-left (snubbers visible) |
+| `pcb/render_v4_top.png` | v4 3D render — straight down top |
+| `pcb/render_v4_front_iso.png` | v4 3D render — isometric front |
+| `pcb/render_v4_bottom.png` | v4 3D render — bottom copper |
+| `pcb/ESP32-DevKitC3-Simple-Thermostat-PCB_v4.kicad_pcb` | v4 PCB layout with all 13 components placed and routed |
 | `docs/pcb_research/GAP_ANALYSIS.md` | Full gap analysis vs research specs |
 | `docs/pcb_research/HONEYWELL_COMPARISON.md` | Side-by-side vs Honeywell T6/T9 |

@@ -102,6 +102,30 @@ Pin labels added to all connectors for assembly/debug clarity:
 | `pcb/ESP32-DevKitC3-Simple-Thermostat-PCB_v5.kicad_pcb` | v5 PCB layout with connector pin labels |
 | `renders/render_v5_*.png` | 8 renders: flat+iso × top/bottom × with/without display |
 
+### Case Updates (v5 session)
+
+Only `case/freecad_front_case.py` needed changes — display opening resized for ILI9488 3.5":
+
+| Param | Old (ILI9341 3.2") | New (ILI9488 3.5") |
+|---|---|---|
+| `display_width` | 68.0mm | 79.0mm (full cover glass) |
+| `display_height` | 50.0mm | 52.0mm |
+| Center calculation | from `display_holes[]` array + fudge offsets | from DS2 module body center (87.15, 40.53) |
+
+Back case: no changes needed.
+
+Outputs regenerated with FreeCAD 1.1.1 (`freecadcmd case/freecad_front_case.py`):
+- `case/freecad_outputs/front_case_display_freecad.step`
+- `case/freecad_outputs/front_case_display_freecad.stl`
+- `case/freecad_outputs/front_case_display_freecad.FCStd`
+
+**Note:** `CE5_front_case_display_freecad.gcode` is stale — re-slice from updated STL.
+
+**Regenerate case outputs:**
+```bash
+/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd case/freecad_front_case.py
+```
+
 ---
 
 ## v4 Upgrade — Session Reference

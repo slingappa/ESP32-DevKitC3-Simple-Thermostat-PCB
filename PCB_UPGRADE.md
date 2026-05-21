@@ -1,0 +1,165 @@
+# PCB v4 Upgrade — Session Reference
+
+**Goal:** Add MOV + RC snubbers to ESP32-S3 thermostat schematic (PCB v3 → v4).  
+**Result:** `pcb/make_v4.py` generates fully-netted v4 schematic. 0 new ERC errors. Branch: `pcb/v4-mov-snubbers`.
+
+---
+
+## What Was Added (v4 Components)
+
+| Ref | Symbol | Value | Purpose |
+|---|---|---|---|
+| RV1 | Device:Varistor | 14D201K | MOV across VAC-R / VAC-C — inductive spike suppression |
+| R_SN1–6 | Device:R | 100Ω 0.5W | RC snubber series resistor per relay NO contact |
+| C_SN1–6 | Device:C | 100nF/100V | RC snubber cap per relay NO contact |
+
+Snubber nets: HEAT_W_5, COOL_Y_6, FAN_G_4, HEAT/REV_W2_7, COOL-STAGE2_Y2_39, PUMP_40 → all connect through R→C → RLY-C.
+
+---
+
+## Environment
+
+```
+KiCad 10.0.x at /Applications/KiCad/KiCad.app
+kicad-cli at /Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli
+Device.kicad_sym at /Applications/KiCad/KiCad.app/Contents/SharedSupport/symbols/Device.kicad_sym
+Source schematic: pcb/ESP32-DevKitC3-Simple-Thermostat-PCB_v3.kicad_sch (KiCad 9 format)
+Output: pcb/ESP32-DevKitC3-Simple-Thermostat-PCB_v4.kicad_sch (KiCad 10 format)
+```
+
+---
+
+## How to Reproduce v4 Schematic
+
+```bash
+cd pcb/
+python3 make_v4.py
+# Output: ESP32-DevKitC3-Simple-Thermostat-PCB_v4.kicad_sch
+# ERC report: erc_v4.txt
+```
+
+## How to Reproduce 3D Renders
+
+```bash
+KICAD=/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli
+PCB=pcb/ESP32-DevKitC3-Simple-Thermostat-PCB_v3.kicad_pcb
+
+$KICAD pcb render --output pcb/render_top_iso.png   --width 1920 --height 1080 --quality high --rotate -30,0,30 --perspective --floor --background opaque $PCB
+$KICAD pcb render --output pcb/render_top.png        --width 1920 --height 1080 --quality high --side top --background opaque $PCB
+$KICAD pcb render --output pcb/render_front_iso.png  --width 1920 --height 1080 --quality high --rotate 30,0,-20 --perspective --floor --background opaque $PCB
+$KICAD pcb render --output pcb/render_bottom.png     --width 1920 --height 1080 --quality high --side bottom --background opaque $PCB
+```
+
+Note: renders use v3 PCB (no v4 PCB layout exists yet — only v4 schematic).
+
+---
+
+## Key KiCad 10 S-Expression Facts (Hard-Won)
+
+### Format version
+- v3 schematic is KiCad 9 format (`version 20250114`)
+- **Must upgrade before modifying:** `kicad-cli sch upgrade --force <file.kicad_sch>`
+- Upgraded format: `version 20260306`
+
+### lib_symbols injection
+- Find marker `(lib_symbols\n`, insert right after it
+- Each injected symbol needs **2-tab indent** (library file uses 1-tab; add 1 extra)
+- Rename symbol: replace `(symbol "Varistor"` → `(symbol "Device:Varistor"` (first occurrence only)
+- Use **string-aware** paren extraction — skip chars inside `"..."` to avoid counting parens in quoted strings
+
+### Placed symbol required fields (KiCad 10)
+All of these are required or KiCad silently drops the symbol:
+```
+(body_style 1)
+(in_pos_files yes)
+(show_name no)        ← inside each property block
+(do_not_autoplace no) ← inside each property block
+```
+
+### Global label format
+- Property name is `"Intersheetrefs"` (NOT `"Intersheet References"` — wrong, ignored)
+- Connection point = the `(at x y rot)` anchor coordinate
+
+### Pin geometry (Device:R, Device:C, Device:Varistor)
+From library: pin1 at `(0, +3.81)`, pin2 at `(0, -3.81)` in symbol space.
+
+**KiCad flips Y** when placing into schematic space:
+- `rot=0` placement at `(x, y)`: pin1 → `(x, y-3.81)`, pin2 → `(x, y+3.81)`
+- `rot=90` placement at `(x, y)`: pin1 → `(x-3.81, y)`, pin2 → `(x+3.81, y)`
+
+Verify actual pin positions using ERC output — it reports exact schematic coordinates.
+
+### Wire connection rule
+Wire endpoint must land **exactly** on pin coordinate. Off by even 0.01mm = unconnected.  
+Use ERC `endpoint_off_grid` warnings to locate mismatches (3.81 is not on 2.54 grid — this is cosmetic, doesn't break connectivity).
+
+### Verify connectivity
+```bash
+kicad-cli sch export netlist --format kicadxml --output /tmp/netlist.xml <file.kicad_sch>
+python3 -c "
+import xml.etree.ElementTree as ET
+tree = ET.parse('/tmp/netlist.xml')
+nets = tree.findall('.//net')
+for net in nets:
+    name = net.get('name')
+    refs = [n.get('ref') for n in net.findall('node')]
+    print(name, refs)
+"
+```
+
+---
+
+## Mistakes Made (Don't Repeat)
+
+| Mistake | Symptom | Fix |
+|---|---|---|
+| Modifying KiCad 9 schematic directly | `kicad-cli` fails to load, or loads empty | Run `kicad-cli sch upgrade --force` first |
+| Wrong injection point for lib_symbols | Symbols appear outside lib_symbols block, KiCad drops them | Use `(lib_symbols\n` marker, insert immediately after |
+| Simple paren depth counting | `extract_symbol()` returns truncated block when symbol name appears in quoted strings | Skip characters inside `"..."` during depth count |
+| Wrong indentation on injected symbols | KiCad ignores or mis-parses symbols | Library is 1-tab; schematic lib_symbols needs 2-tab; use `reindent(block, 1)` |
+| Missing KiCad 10 fields in placed symbols | Symbols parse but show as empty/invalid in KiCad | Add `(body_style 1)`, `(in_pos_files yes)`, `(show_name no)`, `(do_not_autoplace no)` |
+| Wrong global_label property name | Intersheetrefs not shown, ERC warns | Use `"Intersheetrefs"` not `"Intersheet References"` |
+| rot=0 with horizontal wires | Pins extend up/down, wires miss them | Use `rot=90` for horizontal component orientation |
+| Assumed pin1 = top of symbol | Wires connected to wrong pin endpoint | KiCad flips Y: pin1 (sym `+3.81`) → schematic `y-3.81`. Verify with ERC coordinates |
+
+---
+
+## ERC Baseline
+
+| Metric | v3 | v4 |
+|---|---|---|
+| Errors | 81 | 81 (unchanged) |
+| Warnings | 79 | 132 (+53) |
+| New warnings | — | `endpoint_off_grid` (3.81 not on 2.54 grid), `lib_symbol_issues`, `footprint_link_issues` |
+
+New warnings are cosmetic/expected — no new connectivity errors. All 13 new components correctly netted.
+
+---
+
+## Next Steps for v4 PCB Layout
+
+1. Open `ESP32-DevKitC3-Simple-Thermostat-PCB_v4.kicad_sch` in KiCad
+2. Run Tools → Update PCB from Schematic (imports 13 new footprints)
+3. Place new components:
+   - RV1 (MOV disc 14mm): near J2 VAC-R/VAC-C terminals
+   - R_SN1-6 + C_SN1-6: near each relay NO pin (K1/K2/K3/K4/K5/K7)
+4. Route new traces, re-run DRC
+5. Export Gerbers → `jlcpcb/` directory (follow existing pattern)
+6. Update BOM (`BOM-Digikey-2_board-order.xls`) with 3 new line items
+
+---
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `pcb/make_v4.py` | Generator script — run to produce v4 schematic from v3 |
+| `pcb/ESP32-DevKitC3-Simple-Thermostat-PCB_v4.kicad_sch` | Generated v4 schematic |
+| `pcb/ESP32-DevKitC3-Simple-Thermostat-PCB_v4.kicad_pro` | KiCad project file for v4 |
+| `pcb/erc_v4.txt` | ERC report (213 violations: 81 errors all pre-existing, 132 warnings) |
+| `pcb/render_top_iso.png` | 3D render — isometric top-left |
+| `pcb/render_top.png` | 3D render — straight down top |
+| `pcb/render_front_iso.png` | 3D render — isometric front |
+| `pcb/render_bottom.png` | 3D render — bottom copper |
+| `docs/pcb_research/GAP_ANALYSIS.md` | Full gap analysis vs research specs |
+| `docs/pcb_research/HONEYWELL_COMPARISON.md` | Side-by-side vs Honeywell T6/T9 |

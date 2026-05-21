@@ -37,19 +37,15 @@ case_length = inner_length + (2 * wall_thickness)
 case_width = inner_width + (2 * wall_thickness)
 case_height = face_thickness + display_clearance
 
-# Display opening
-display_holes = [
-    [45.5, 16.1],
-    [45.5, 65.0],
-    [128.61, 16.1],
-    [128.61, 65.0]
-]
-display_center_x = (display_holes[0][0] + display_holes[3][0]) / 2.0 + 5.6
-display_center_y = (display_holes[0][1] + display_holes[3][1]) / 2.0
-display_width = 68.0
-display_height = 50.0
-display_x = wall_thickness + pcb_clearance + display_center_x - display_width / 2.0 - 2.5
-display_y = wall_thickness + pcb_clearance + display_center_y - display_height / 2.0
+# Display opening — ILI9488 3.5" (86x55mm module, 79x52mm cover glass)
+# DS2 footprint at board pos (108.5, 129.03), body center local (44.65, -27.5)
+# Module center relative to board origin (66,61): (87.15, 40.53)
+display_width = 79.0   # full cover glass width
+display_height = 52.0  # full cover glass height
+display_center_x = wall_thickness + pcb_clearance + 87.15
+display_center_y = wall_thickness + pcb_clearance + 40.53
+display_x = display_center_x - display_width / 2.0
+display_y = display_center_y - display_height / 2.0
 
 # Sensor holes
 ldr_diameter = 5.5

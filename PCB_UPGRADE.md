@@ -1,4 +1,79 @@
-# PCB v4 Upgrade — Session Reference
+# PCB Upgrade Session Reference
+
+## v5 — ILI9488 3.5" IPS Display Upgrade
+
+**Goal:** Swap DS2 display from ILI9341 3.2" TN → ILI9488 3.5" IPS (same 14-pin SPI+XPT2046 interface, drop-in).  
+**Result:** `pcb/make_v5.py` + `pcb/make_v5_pcb.py` generate v5 schematic + PCB. 8 renders in `renders/`. Branch: `pcb/v4-mov-snubbers`.
+
+### What Changed (v4 → v5)
+
+| Change | Detail |
+|---|---|
+| DS2 symbol | ILI9341_3p2_320x240 → ILI9488_3p5_320x480 (new lib symbol injected) |
+| DS3 removed | ILI9341_2p8 unpopulated alternate — removed from schematic |
+| DS2 PCB footprint | Cloned from DS1 initially (bug) → fixed to reuse ILI9341_3p2 footprint geometry from v4 |
+| DS2 3D model | Generated `ILI9488_3p5_Module.step` via CadQuery (86×55mm PCB + glass + 14-pin header) |
+| Rev | V4.0 → V5.0 |
+
+### How to Reproduce v5 Schematic
+
+```bash
+cd pcb/
+python3 make_v5.py
+# Output: ESP32-DevKitC3-Simple-Thermostat-PCB_v5.kicad_sch
+```
+
+### How to Reproduce v5 PCB
+
+```bash
+/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/3.9/bin/python3.9 \
+  pcb/make_v5_pcb.py
+# Output: ESP32-DevKitC3-Simple-Thermostat-PCB_v5.kicad_pcb
+```
+
+### How to Reproduce v5 Renders
+
+```bash
+PCB=pcb/ESP32-DevKitC3-Simple-Thermostat-PCB_v5.kicad_pcb
+
+# Bare board (strip 3D model block first for no-display renders)
+kicad-cli pcb render --output renders/render_v5_top_flat.png    --side top    --zoom 1.1 $PCB
+kicad-cli pcb render --output renders/render_v5_bottom_flat.png --side bottom --zoom 1.1 $PCB
+kicad-cli pcb render --output renders/render_v5_top_iso.png     --side top    --rotate -25,0,30 --zoom 0.85 $PCB
+kicad-cli pcb render --output renders/render_v5_bottom_iso.png  --side bottom --rotate  25,0,30 --zoom 0.85 $PCB
+```
+
+### Critical: DS2 Footprint Fix
+
+**Bug:** `make_v5_pcb.py` originally cloned DS2 from DS1 (ST7796S 4in footprint, 108mm body). Wrong — display hung off board edge.
+
+**Fix:** Copy DS2 footprint block from v4 (ILI9341_3p2, 86×52mm body, header at local x=2, rot=0, B.Cu). Update value + 3D model path only.
+
+### 3D Model Alignment (ILI9488_3p5_Module.step)
+
+STEP model: 86mm(x) × 55mm(y), origin at PCB center, header connector at x=−43.
+
+For DS2 footprint (B.Cu, rot=0, at (108.5, 129.03)):
+- Body local: x=3..86.3, y=−3..−52 → center (44.65, −27.5)
+- Correct offset: `(45, -27.5, 8)`, rotate: `(0, 0, 0)`
+- B.Cu coordinate rule: offset ox positive = moves model toward smaller board_x
+
+**Lesson:** For B.Cu footprints, the 3D offset is in **mirrored** local space. Empirically: ox=45 aligns model x-center at footprint body center. Do NOT use rot_z=90 (makes display portrait instead of landscape).
+
+### v5 Files
+
+| File | Purpose |
+|---|---|
+| `pcb/make_v5.py` | Schematic generator — v4→v5, injects ILI9488 lib symbol, replaces DS2, removes DS3 |
+| `pcb/make_v5_pcb.py` | PCB generator — copies v4, replaces DS2 with correct footprint + ILI9488 model |
+| `pcb/ILI9488_3p5_Module.step` | CadQuery-generated STEP model for 3.5" display module |
+| `pcb/ESP32-DevKitC3-Simple-Thermostat-PCB_v5.kicad_sch` | v5 schematic |
+| `pcb/ESP32-DevKitC3-Simple-Thermostat-PCB_v5.kicad_pcb` | v5 PCB layout |
+| `renders/render_v5_*.png` | 8 renders: flat+iso × top/bottom × with/without display |
+
+---
+
+## v4 Upgrade — Session Reference
 
 **Goal:** Add MOV + RC snubbers to ESP32-S3 thermostat schematic (PCB v3 → v4).  
 **Result:** `pcb/make_v4.py` generates fully-netted v4 schematic. 0 new ERC errors. Branch: `pcb/v4-mov-snubbers`.
